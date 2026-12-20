@@ -1,0 +1,73 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: gp5-alertas
+    folder: Alertas-GP5
+    interval: 10s
+    rules:
+      - uid: cpu-fuera-rango-host1
+        title: CPU fuera de intervalo (0-25%)
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          __dashboardUid__: gp5-host1
+          __panelId__: "1"
+          summary: "CPU en host-1 fuera del intervalo normal [0, 25]%"
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: influxdb-telegraf
+            model:
+              datasource:
+                type: influxdb
+                uid: influxdb-telegraf
+              rawQuery: true
+              query: SELECT 100 - mean("usage_idle") FROM "cpu" WHERE ("cpu" = 'cpu-total' AND "host" = 'host-1') AND $timeFilter GROUP BY time(10s) fill(null)
+              resultFormat: time_series
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              conditions:
+                - evaluator:
+                    type: outside_range
+                    params:
+                      - 0
+                      - 25
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB
+    type: influxdb
+    uid: influxdb-telegraf
+    access: proxy
+    url: http://127.0.0.1:8086
+    database: telegraf
+    isDefault: true
+    editable: true

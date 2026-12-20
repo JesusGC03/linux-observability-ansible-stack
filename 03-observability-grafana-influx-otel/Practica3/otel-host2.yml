@@ -1,0 +1,51 @@
+- name: Instalar y configurar OpenTelemetry Collector en host-2
+  hosts: host2
+  become: yes
+  vars:
+    otel_version: "0.167.0"
+    otel_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+
+  tasks:
+    - name: Instalar wget para descargar otelcol-contrib
+      ansible.builtin.apt:
+        name: wget
+        state: present
+        update_cache: yes
+        lock_timeout: 300
+
+    - name: Descargar paquete .deb de otelcol-contrib
+      ansible.builtin.get_url:
+        url: "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v{{ otel_version }}/otelcol-contrib_{{ otel_version }}_linux_{{ otel_arch }}.deb"
+        dest: "/tmp/otelcol-contrib.deb"
+
+    - name: Instalar otelcol-contrib
+      ansible.builtin.apt:
+        deb: "/tmp/otelcol-contrib.deb"
+        state: present
+        dpkg_options: 'force-confdef,force-confold'
+
+    - name: Copiar configuracion de OpenTelemetry Collector
+      ansible.builtin.copy:
+        src: ./otel-config.yaml
+        dest: /etc/otelcol-contrib/config.yaml
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Registrar otelcol-contrib en supervisord
+      ansible.builtin.blockinfile:
+        path: /etc/supervisord.conf
+        marker: "; {mark} ANSIBLE MANAGED BLOCK OTEL"
+        block: |
+          [program:otelcol]
+          command=/usr/bin/otelcol-contrib --config=/etc/otelcol-contrib/config.yaml
+          autostart=true
+          autorestart=true
+          redirect_stderr=true
+          stdout_logfile=/tmp/otelcol.log
+
+    - name: Recargar supervisord para arrancar otelcol
+      ansible.builtin.command: supervisorctl update
+
+    - name: Reiniciar otelcol para aplicar configuracion
+      ansible.builtin.command: supervisorctl restart otelcol

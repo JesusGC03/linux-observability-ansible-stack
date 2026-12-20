@@ -1,0 +1,61 @@
+{
+  "uid": "gp5-host2-snmp",
+  "title": "Monitorizacion host-2 (SNMPv3)",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "[host-2] Uptime (SNMP)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "influxdb", "uid": "influxdb-telegraf" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{
+        "refId": "A",
+        "rawQuery": true,
+        "query": "SELECT last(\"uptime\") / 100 AS \"Uptime\" FROM \"snmp\" WHERE (\"hostname\" = 'host-2') AND $timeFilter GROUP BY time($__interval) fill(null)"
+      }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "[host-2] Utilizacion CPU SNMP (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "influxdb", "uid": "influxdb-telegraf" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+      "targets": [{
+        "refId": "A",
+        "rawQuery": true,
+        "query": "SELECT 100 - mean(\"cpu_idle\") AS \"CPU (%) [host-2]\" FROM \"snmp\" WHERE (\"hostname\" = 'host-2') AND $timeFilter GROUP BY time($__interval) fill(null)"
+      }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "[host-2] Memoria Disponible SNMP (MB)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb-telegraf" },
+      "fieldConfig": { "defaults": { "unit": "decmbytes" } },
+      "targets": [{
+        "refId": "A",
+        "rawQuery": true,
+        "query": "SELECT mean(\"mem_avail_kb\") / 1024 AS \"Mem Libre (MB) [host-2]\" FROM \"snmp\" WHERE (\"hostname\" = 'host-2') AND $timeFilter GROUP BY time($__interval) fill(null)"
+      }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "[host-2] Procesos Activos SNMP",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb-telegraf" },
+      "targets": [{
+        "refId": "A",
+        "rawQuery": true,
+        "query": "SELECT mean(\"processes\") AS \"Procesos [host-2]\" FROM \"snmp\" WHERE (\"hostname\" = 'host-2') AND $timeFilter GROUP BY time($__interval) fill(null)"
+      }]
+    }
+  ]
+}

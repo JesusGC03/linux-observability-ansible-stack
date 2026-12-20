@@ -1,0 +1,57 @@
+receivers:
+  hostmetrics:
+    collection_interval: 10s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      filesystem:
+        include_virtual_filesystems: true
+        include_mount_points:
+          match_type: strict
+          mount_points: ["/"]
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+      network:
+        metrics:
+          system.network.io:
+            enabled: true
+
+processors:
+  resource:
+    attributes:
+      - key: lab.name
+        value: "GP5"
+        action: upsert
+      - key: group.id
+        value: "GayJesusOrtegaJoel"
+        action: upsert
+      - key: host.name
+        value: "host-2"
+        action: upsert
+      - key: telemetry.source
+        value: "opentelemetry"
+        action: upsert
+  batch:
+    timeout: 10s
+
+exporters:
+  influxdb:
+    endpoint: "http://10.0.123.2:8086"
+    metrics_schema: "telegraf-prometheus-v1"
+    v1_compatibility:
+      enabled: true
+      db: "otel"
+
+service:
+  pipelines:
+    metrics:
+      receivers: [hostmetrics]
+      processors: [resource, batch]
+      exporters: [influxdb]

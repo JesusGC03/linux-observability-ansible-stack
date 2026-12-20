@@ -1,0 +1,57 @@
+- name: Despliegue de servidor Nginx y PHP-FPM
+  hosts: 10.0.123.2
+  become: yes
+  vars:
+    http_port: 8080
+    web_root: /var/www/html
+    server_admin: kenobi@lab.local
+
+  tasks:
+    - name: Actualizar cache de repositorios e instalar Nginx y PHP-FPM
+      ansible.builtin.apt:
+        name:
+          - nginx
+          - php-fpm
+        state: present
+        update_cache: yes
+
+    - name: Configurar sitio de Nginx con soporte PHP desde plantilla Jinja2
+      ansible.builtin.template:
+        src: templates/nginx_site.conf.j2
+        dest: /etc/nginx/sites-available/default
+        mode: '0644'
+      notify: Reiniciar Nginx
+
+    - name: Desplegar pagina dinamica mediante plantilla Jinja2
+      ansible.builtin.template:
+        src: templates/index.php.j2
+        dest: "{{ web_root }}/index.php"
+        mode: '0644'
+
+    - name: Validar configuracion de Nginx e iniciar PHP-FPM
+      ansible.builtin.shell: |
+        nginx -t
+        mkdir -p /run/php
+        pgrep php-fpm || /usr/sbin/php-fpm*
+        sleep 1
+        rm -f /run/php/php-fpm.sock
+        ln -sf /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock
+
+    - name: Registrar Nginx en supervisord
+      ansible.builtin.blockinfile:
+        path: /etc/supervisord.conf
+        marker: "; {mark} ANSIBLE MANAGED BLOCK NGINX"
+        block: |
+          [program:nginx]
+          command=/usr/sbin/nginx -g "daemon off;"
+          autostart=true
+          autorestart=true
+
+    - name: Cargar y arrancar Nginx con supervisord
+      ansible.builtin.command: supervisorctl update
+
+  handlers:
+    - name: Reiniciar Nginx
+      community.general.supervisorctl:
+        name: nginx
+        state: restarted

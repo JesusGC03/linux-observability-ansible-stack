@@ -1,0 +1,112 @@
+- name: Configure Grafana, InfluxDB, Telegraf
+
+  # The group to execute the playbook on. These are defined on /etc/ansible/hosts
+  hosts: host1
+
+  # Escalate privileges. Take a look at [0] for more information.
+  # 0: https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_privilege_escalation.html#become-directives
+  become: yes
+  
+  tasks:
+
+    - name: Instalar curl y gpg
+      ansible.builtin.apt:
+        name: 
+         - curl
+         - gpg
+        state: present
+        update_cache: yes
+        lock_timeout: 300        
+         
+    - name: Instalar dependencias de influx y telegraf
+      ansible.builtin.shell: |
+         mkdir -p /etc/apt/keyrings
+         curl --silent --location -O https://repos.influxdata.com/influxdata-archive.key
+         gpg --show-keys --with-fingerprint --with-colons ./influxdata-archive.key 2>&1 \
+         | grep -q '^fpr::*24C975CBA61A024EE1B631787C3D57159FC2F927:$' \
+         && cat influxdata-archive.key \
+         | gpg --dearmor --yes\
+         | sudo tee /etc/apt/keyrings/influxdata-archive.gpg > /dev/null \
+         && echo 'deb [signed-by=/etc/apt/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main' \
+         | sudo tee /etc/apt/sources.list.d/influxdata.list
+         
+          
+    - name: Instalar wget y apt-transport-https
+      ansible.builtin.apt:
+         name: 
+          - wget
+          - apt-transport-https
+         state: present
+         update_cache: yes
+         lock_timeout: 300         
+         
+         
+    - name: Instalar dependencias grafana
+      ansible.builtin.shell: |
+         wget -O /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
+         chmod 644 /etc/apt/keyrings/grafana.asc
+         echo "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main" | sudo tee -a /etc/apt/sources.list.d/grafana.list
+
+    - name: Instalar influxdb, grafana y telegraf
+      ansible.builtin.apt:
+        name:
+          - influxdb
+          - telegraf
+          - grafana
+        state: present
+        update_cache: yes
+        lock_timeout: 300
+        dpkg_options: 'force-confdef,force-confold'
+
+    - name: Copiar configuracion de Telegraf
+      ansible.builtin.copy:
+        src: ./telegraf.conf
+        dest: /etc/telegraf/telegraf.conf
+
+    - name: Copiar config supervisor
+      ansible.builtin.copy:
+        src: ./supervisord-host1.conf
+        dest: /etc/supervisord.conf
+
+    - name: Recargar supervisor
+      ansible.builtin.command: supervisorctl update
+
+    - name: Reiniciar telegraf para aplicar configuracion
+      ansible.builtin.command: supervisorctl restart telegraf
+
+    - name: Crear directorio para dashboards JSON de Grafana
+      ansible.builtin.file:
+        path: /etc/grafana/provisioning/dashboards/json
+        state: directory
+        mode: '0755'
+
+    - name: Aprovisionar datasource InfluxDB en Grafana
+      ansible.builtin.copy:
+        src: ./grafana/influxdb.yml
+        dest: /etc/grafana/provisioning/datasources/influxdb.yml
+
+    - name: Aprovisionar proveedor de dashboards en Grafana
+      ansible.builtin.copy:
+        src: ./grafana/dashboards.yml
+        dest: /etc/grafana/provisioning/dashboards/dashboards.yml
+
+    - name: Copiar dashboard JSON de host-1
+      ansible.builtin.copy:
+        src: ./grafana/host1.json
+        dest: /etc/grafana/provisioning/dashboards/json/host1.json
+
+    - name: Copiar dashboard JSON de host-2 (SNMP)
+      ansible.builtin.copy:
+        src: ./grafana/host2-snmp.json
+        dest: /etc/grafana/provisioning/dashboards/json/host2-snmp.json
+
+    - name: Reiniciar grafana para cargar aprovisionamiento
+      ansible.builtin.command: supervisorctl restart grafana
+
+    - name: Aprovisionar regla de alerta en Grafana
+      ansible.builtin.copy:
+        src: ./grafana/alerta.yml
+        dest: /etc/grafana/provisioning/alerting/alerta.yml
+
+    - name: Reiniciar grafana para cargar alerta
+      ansible.builtin.command: supervisorctl restart grafana

@@ -1,0 +1,5 @@
+<?php
+echo "<h1>Servicio desplegado con Ansible en {{ ansible_hostname }}</h1>";
+echo "<p>IP del servidor: {{ ansible_default_ipv4.address }}</p>";
+echo "<p>Puerto configurado: {{ http_port }}</p>";
+?>

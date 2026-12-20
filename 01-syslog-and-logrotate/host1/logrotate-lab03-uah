@@ -1,0 +1,13 @@
+/tmp/myAPP.log /var/log/syslog_IMPORTANT.log {
+    daily
+    rotate 3
+    maxage 7
+    compress
+    maxsize 50k
+    missingok
+    notifempty
+    postrotate
+        supervisorctl restart rsyslogd > /dev/null 2>&1 || true
+    endscript
+}
+
